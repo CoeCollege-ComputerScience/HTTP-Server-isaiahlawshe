@@ -1,5 +1,8 @@
 from netTools import *
 import threading
+import os
+
+WEB_ROOT = "public_html"
 
 def processRequest(s,addr):
     request = getMessage(s)
@@ -10,32 +13,129 @@ def processRequest(s,addr):
         spaceLoc = request.find(' ')
         resource = request[:spaceLoc]
         resource = resource.strip("/")
+        file_path = os.path.join(WEB_ROOT, resource)
 
         if resource[-5:].lower() == ".html":
-            inFile = open(resource, "r")
-            response = "HTTP/1.0 200 OK\r\n"
-            response += "Content-Type: text/html\r\n"
+
+            if not os.path.isfile(resource):
+                response = "HTTP/1.0 404 Not Found\r\n"
+                response += "Content-Type: text/plain\r\n"
+                response += "\r\n"
+                response += "404 - The requested HTML file was not found."
+                s.send(response.encode("utf-8"))
+
+            else:
+                inFile = open(file_path, "r")
+                response = "HTTP/1.0 200 OK\r\n"
+                response += "Content-Type: text/html\r\n"
+                response += "\r\n"
+                response += inFile.read()
+                inFile.close()
+                s.send(response.encode("utf-8"))
+
+
+
+        elif os.path.splitext(resource)[1].lower() in [".jpg", ".jpeg", ".bmp", ".png", ".gif", ".webp"]:
+
+            extension = os.path.splitext(resource)[1].lower()
+
+            mime_types = {
+
+                ".jpg": "image/jpeg",
+
+                ".jpeg": "image/jpeg",
+
+                ".bmp": "image/bmp",
+
+                ".png": "image/png",
+
+                ".gif": "image/gif",
+
+                ".webp": "image/webp"
+
+            }
+
+            if not os.path.isfile(file_path):
+
+                response = "HTTP/1.0 404 Not Found\r\n"
+
+                response += "Content-Type: text/plain\r\n"
+
+                response += "\r\n"
+
+                response += "404 - The requested image was not found."
+
+                s.send(response.encode("utf-8"))
+
+
+            else:
+
+                inFile = open(file_path, "rb")
+
+                response = "HTTP/1.0 200 OK\r\n"
+
+                response += "Content-Type: " + mime_types[extension] + "\r\n"
+
+                response += "\r\n"
+
+                s.send(response.encode("utf-8"))
+
+                s.sendall(inFile.read())
+
+                inFile.close()
+
+        elif resource.lower() == "favicon.ico":
+
+            if not os.path.isfile(file_path):
+                response = "HTTP/1.0 404 Not Found\r\n"
+                response += "\r\n"
+                response += "Favicon not found."
+                s.send(response.encode("utf-8"))
+
+            else:
+                inFile = open(file_path, "rb")
+
+                response = "HTTP/1.0 200 OK\r\n"
+                response += "Content-Type: image/x-icon\r\n"
+                response += "\r\n"
+
+                s.send(response.encode("utf-8"))
+                s.sendall(inFile.read())
+
+                inFile.close()
+
+        elif resource.lower().endswith(".pdf"):
+
+            if not os.path.isfile(file_path):
+                response = "HTTP/1.0 404 Not Found\r\n"
+                response += "Content-Type: text/plain\r\n"
+                response += "\r\n"
+                response += "404 - PDF file not found."
+                s.send(response.encode("utf-8"))
+
+            else:
+                inFile = open(file_path, "rb")
+
+                response = "HTTP/1.0 200 OK\r\n"
+                response += "Content-Type: application/pdf\r\n"
+                response += "\r\n"
+
+                s.send(response.encode("utf-8"))
+                s.sendall(inFile.read())
+
+                inFile.close()
+
+        else:
+
+            response = "HTTP/1.0 403 Forbidden\r\n"
+
+            response += "Content-Type: text/plain\r\n"
+
             response += "\r\n"
-            response += inFile.read()
-            inFile.close()
-            s.send(response.encode("utf-8"))
 
-        elif resource[-4:].lower() == ".jpg":
-            inFile = open(resource, "rb")
-            response = "HTTP/1.0 200 OK\r\n"
-            response += "Content-Type: image/jpeg\r\n"
-            response += "\r\n"
-            s.send(response.encode("utf-8"))
+            response += "403 - The requested resource type is not supported."
 
-            s.send(inFile.read())
-            inFile.close()
             s.send(response.encode("utf-8"))
-
-    else:
-        response = "HTTP/1.0 501 Not Implemented\r\n"
-        response += "\r\n"
-        response += "I'm sorry Dave, I can't do that."
-        s.send(response.encode("utf-8"))
 
     #response = "Gotcha"
     #s.send(response.encode("utf-8"))
